@@ -8,9 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="CNN\Layers\" />
     <Folder Include="CNN\Audio\" />
     <Folder Include="docs\" />
+	  <Content Include="Dataset\**\*">
+		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+	  </Content>
   </ItemGroup>
 
 </Project>

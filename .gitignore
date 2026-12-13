@@ -362,3 +362,4 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /Songerkennung_CNN_vs_Fingerprinting/Dataset
+/Songerkennung_CNN_vs_Fingerprinting/docs/AUDIO.md

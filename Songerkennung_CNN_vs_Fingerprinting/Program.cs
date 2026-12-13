@@ -32,4 +32,4 @@ double accuracy = (double)tests.Sum(t => t.Corrects) / dataset.Test.Length;
 Console.WriteLine($"Test-Accuracy: {accuracy:P1} ({tests.Sum(t => t.Corrects)}/{dataset.Test.Length} correct)");
 
 for (int i = 0; i < songCount; i++)
-    Console.WriteLine($"{labels[i]} acc={(double)tests[i].Corrects / tests[i].Count,15:P1}");
+    Console.WriteLine($"{labels[i],-40} | {(double)tests[i].Corrects / tests[i].Count,7:P1}");

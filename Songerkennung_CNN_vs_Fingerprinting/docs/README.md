@@ -1,15 +1,15 @@
 # Songerkennung: Convolutional Neural Network vs. Audio-Fingerprinting
 
 Dieses Projekt untersucht die Erkennung von Songs anhand kurzer Audioausschnitte.
-Ziel ist es, ein Convolutional Neural Network (CNN) mit einem Audio-Fingerprinting-Verfahren hinsichtlich Erkennungsrate zu verschiedenen Auschnittslängen und Rauschstufen zu vergleichen.
+Ziel ist es, ein Convolutional Neural Network (CNN) mit einem Audio-Fingerprinting-Verfahren hinsichtlich Erkennungsrate zu verschiedenen Ausschnittslängen und Rauschstufen zu vergleichen.
 
 ## Aktueller Stand
 
 Die Struktur des CNN ist vollständig implementiert. Das Training ist fast vollständig und einige nützliche Eigenschaften fehlen noch.<br>
-Zum Testen des implementierten CNNs wurde das Erzeugen der Audio-Ausschnitte wurde mit KI erstellt (Prompt: Erstelle eine Bibliothek an Klassen unter Songerkennung_CNN_vs_Fingerprinting.CNN.Audio zur Erstellung von Spektrogrammen, welche zu Training-, Validierung- und Testausschnitten verarbeiten werden.)
+Zum Testen des implementierten CNNs wurde das Erzeugen der Audio-Ausschnitte mit KI erstellt (Prompt: Erstelle eine Bibliothek an Klassen unter Songerkennung_CNN_vs_Fingerprinting.CNN.Audio zur Erstellung von Spektrogrammen, welche zu Training-, Validierung- und Testausschnitten verarbeiten werden.)
 
-Bei Programmstart lädt es eine vorbestimmte Anzahl an MP3-Dateien aus dem Datensatz, erzeugt zu Test-, Validierungs- und Testauschnitten Log-Mel-Spektrogramme und trainiert ein Modell zur Untersuchung der Songs.
-Anschließend wird das Modell anhand der Testauschnitte ausgewertet.
+Bei Programmstart lädt es eine vorbestimmte Anzahl an MP3-Dateien aus dem Datensatz, erzeugt zu Trainings-, Validierungs- und Testausschnitten Log-Mel-Spektrogramme und trainiert ein Modell zur Untersuchung der Songs.
+Anschließend wird das Modell anhand der Testausschnitte ausgewertet.
 
 Validierungsdaten werden erzeugt, im aktuellen Programmablauf aber noch nicht genutzt.<br>
 Fingerprinting und der Vergleich beider Verfahren sind noch nicht implementiert.<br>

@@ -1,5 +1,6 @@
 ﻿namespace Songerkennung_CNN_vs_Fingerprinting.CNN
 {
+    // Ein Datentyp der ein mehrdimensionales Array darstellt
     public class Tensor
     {
         public float[] Data { get; } // Alle Werte in einem eindimensionalem Array

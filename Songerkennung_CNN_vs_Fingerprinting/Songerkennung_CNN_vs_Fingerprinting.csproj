@@ -9,10 +9,14 @@
 
   <ItemGroup>
     <Folder Include="CNN\Audio\" />
-    <Folder Include="docs\" />
 	  <Content Include="Dataset\**\*">
 		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	  </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="3.3.0" />
+    <PackageReference Include="NWaves" Version="0.9.6" />
   </ItemGroup>
 
 </Project>

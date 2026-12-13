@@ -1,5 +1,6 @@
 ﻿namespace Songerkennung_CNN_vs_Fingerprinting.CNN.Layers
 {
+    // Reduziere jede Merkmalskarte auf einen Durschnittswert
     public class GlobalAveragePooling : ILayer
     {
         private int[]? _lastInputShape;

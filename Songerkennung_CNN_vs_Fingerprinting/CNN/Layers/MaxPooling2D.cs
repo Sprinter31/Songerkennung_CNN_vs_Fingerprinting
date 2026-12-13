@@ -22,13 +22,14 @@
 
             _maxPositions = new int[output.Length];
 
+            // Für jeden Eingangskanal genau einen Ausgangskanal
             for (int channel = 0; channel < input.Shape[0]; channel++)
             {
-                for (int r = 0; r < outputHeight; r++)
+                for (int r = 0; r < outputHeight; r++) // Zeile des Ausgabekanals (r = row)
                 {
-                    for (int c = 0; c < outputWidth; c++)
+                    for (int c = 0; c < outputWidth; c++) // Spalte des Ausgabekanals (c = column)
                     {
-                        float max = float.NegativeInfinity;
+                        float max = float.NegativeInfinity; // Um das Maximum zu berechnen, starten am möglichst niedrigsten Wert
                         int best = (channel * inputHeight + r * poolingStride) * inputWidth + c * poolingStride;
 
                         for (int pr = 0; pr < poolingHeight; pr++) 
@@ -37,12 +38,15 @@
                             {
                                 float inputValue = input[channel, r * poolingStride + pr, c * poolingStride + pc];
                                 if (inputValue > max)
+                                {
                                     max = inputValue;
+                                    best = (channel * inputHeight + r * poolingStride + pr) * inputWidth + c * poolingStride + pc; // Index merken für Backpropagation
+                                }
                             }
                         }
 
                         int outputIndex = (channel * outputHeight + r) * outputWidth + c;
-                        output[channel] = max;
+                        output.Data[outputIndex] = max;
                         _maxPositions[outputIndex] = best;
                     }
                 }

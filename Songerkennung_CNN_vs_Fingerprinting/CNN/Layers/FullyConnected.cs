@@ -1,12 +1,18 @@
-﻿namespace Songerkennung_CNN_vs_Fingerprinting.CNN.Layers
+﻿using Songerkennung_CNN_vs_Fingerprinting.CNN.Training;
+
+namespace Songerkennung_CNN_vs_Fingerprinting.CNN.Layers
 {
     public class FullyConnected : ILayer
     {
         private readonly int _inputSize, _outputSize;
+
         private readonly float[,] _weights; // [OutputChannel, InputChannel]
         private readonly float[,] _weightGradients; // [OutputChannel, InputChannel]
         private readonly float[] _biases;
         private readonly float[] _biasGradients;
+
+        private readonly Adam _adam;
+
         private Tensor? _lastInput;
 
         public FullyConnected(int inputSize, int outputSize)
@@ -20,6 +26,8 @@
             _weightGradients = new float[outputSize, inputSize];
             _biases = new float[outputSize];
             _biasGradients = new float[outputSize];
+
+            _adam = new Adam((_weights, _weightGradients), (_biases, _biasGradients));
 
             InitializeWeightsRandomly();
         }
@@ -52,14 +60,18 @@
 
             var inputGradient = new Tensor(_inputSize);
 
-            for (int iOutputNeuron = 0; iOutputNeuron < _outputSize; iOutputNeuron++)
+            // Für jedes Ausgabeneuron berechne die Aktivierung über alle Eingabeneuronen mit dazugehörigen Gewichten
+            for (int iOutputNeuron = 0; iOutputNeuron < _outputSize; iOutputNeuron++) 
             {
-                float delta = outputGradient.Data[iOutputNeuron];
-                _biasGradients[iOutputNeuron] += delta;
+                float delta = outputGradient.Data[iOutputNeuron]; // Delta ist das Stück der Ableitungskette was bereits im Netz berechnet wurde
+                _biasGradients[iOutputNeuron] += delta; // Die Ableitung von L nach b ist delta
 
                 for (int iInputNeuron = 0; iInputNeuron < _inputSize; iInputNeuron++)
                 {
-                    _weights[iOutputNeuron, iInputNeuron] += delta * input.Data[iInputNeuron];
+                    // Die Ableitung von L nach W ergibt sich aus dem Produkt aller bereits berechneten Ableitungen (delta) multipliziert mit dem zugehörigen Input-Wert
+                    _weightGradients[iOutputNeuron, iInputNeuron] += delta * input.Data[iInputNeuron];
+
+                    // Ergänze delta für den nächsten (rückwärtsgehend) Layer
                     inputGradient.Data[iInputNeuron] += delta * _weights[iOutputNeuron, iInputNeuron];
                 }
             }
@@ -75,12 +87,7 @@
 
         public void UpdateWeights(float learningRate, int batchSize)
         {
-            for (int o = 0; o < _weights.GetLength(0); o++)
-                for (int i = 0; i < _weights.GetLength(1); i++)
-                    _weights[o, i] -= learningRate / batchSize * _weightGradients[o, i];
-
-            for (int o = 0; o < _biases.Length; o++)
-                _biases[o] -= learningRate / batchSize * _biasGradients[o];
+            _adam.Step(learningRate, batchSize);
         }
 
         private void InitializeWeightsRandomly()

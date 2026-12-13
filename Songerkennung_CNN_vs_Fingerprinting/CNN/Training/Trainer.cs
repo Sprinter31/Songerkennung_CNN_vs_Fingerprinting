@@ -1,5 +1,6 @@
-﻿using System.Diagnostics;
-using Songerkennung_CNN_vs_Fingerprinting.CNN.Loss;
+﻿using Songerkennung_CNN_vs_Fingerprinting.CNN.Loss;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace Songerkennung_CNN_vs_Fingerprinting.CNN.Training
 {
@@ -21,34 +22,70 @@ namespace Songerkennung_CNN_vs_Fingerprinting.CNN.Training
 
         public void Train(TrainingSample[] samples, int epochs)
         {
-            var trainWatch = Stopwatch.StartNew();
+            int totalBatches = (int)Math.Ceiling((double)samples.Length / _options.BatchSize); // Anzahl / Größe aufgerundet auf die nächst höhere Ganzzahl
+
+            var totalWatch = Stopwatch.StartNew();
+
+            Console.WriteLine($"Training | Samples: {samples.Length} | Epochs: {epochs} | " + $"Batches: {_options.BatchSize} | Learningrate: {_options.LearningRate:G}");
 
             for (int epoch = 1; epoch <= epochs; epoch++)
             {
                 var epochWatch = Stopwatch.StartNew();
+                var shuffledSamples = samples.Shuffle().ToArray(); // Jede Epoche die Ausschnitte neu Mischen
 
-                for (int b = 0; b < samples.Length / _options.BatchSize; b++)
+                int epochCorrects = 0;
+                double epochLoss = 0;
+
+                Console.WriteLine($"\n--- Epoch {epoch}/{epochs} ---");
+
+                for (int start = 0; start < samples.Length; start += _options.BatchSize) // Schleife für ganze Batches
                 {
+                    int batchSize = Math.Min(_options.BatchSize, samples.Length - start); // Der Rest von Samples bei Samplelänge geteilt durch Batchgröße wird hiermit als letzte, kleinere, eigene Batch gewertet
+                    int batchNumber = start / _options.BatchSize + 1; // Ganzzahlige Division
+
+                    int batchCorrects = 0;
+                    double batchLoss = 0;
+
                     _cnn.ZeroGradients();
 
-                    for (int curSample = b * _options.BatchSize; curSample < b * _options.BatchSize + _options.BatchSize; curSample++)
+                    for (int i = start; i < start + batchSize; i++) // Schleife für die einzelnen Samples
                     {
-                        var sample = samples[curSample];
+                        var sample = shuffledSamples[i];
+                        var logits = _cnn.Forward(sample.Input); // Nach aktuellen Gewichten und Biases, der erwartete Song
 
-                        var logits = _cnn.Forward(sample.Input);
+                        batchLoss += CrossEntropy.Calculate(logits, sample.SongId); // Mithilfe von CrossEntropy den Loss berechnen
 
-                        _cnn.Backward(CrossEntropy.Backward(logits, sample.SongId));
+                        if (CNN.ArgMax(logits.Data) == sample.SongId)
+                            batchCorrects++;
+
+                        _cnn.Backward(CrossEntropy.Backward(logits, sample.SongId)); // Gradienten berechnen
                     }
+
+                    _cnn.UpdateWeights(_options.LearningRate, batchSize); // Gradienten anwenden
+
+                    epochCorrects += batchCorrects;
+                    epochLoss += batchLoss;
+
+                    Console.WriteLine(
+                        $"  Batch {batchNumber,3}/{totalBatches} | " +
+                        $"Samples: {start + batchSize,5}/{samples.Length} | " +
+                        $"Loss: {batchLoss / batchSize,8:F4} | " +
+                        $"Acc: {(double)batchCorrects / batchSize,7:P1}");
                 }
 
                 epochWatch.Stop();
 
-                Console.WriteLine($"Epoch: {epoch}, Epoch time: {epochWatch.Elapsed.TotalSeconds:F3}, Total time: {trainWatch.Elapsed.TotalSeconds:F3}");
+                Console.WriteLine(
+                    $"Epoch {epoch} completed | " +
+                    $"Train-Loss: {epochLoss / samples.Length:F4} | " +
+                    $"Train-Acc: {(double)epochCorrects / samples.Length:P1} | " +
+                    $"Duration: {epochWatch.Elapsed.TotalSeconds:F1} s | " +
+                    $"Total: {totalWatch.Elapsed.TotalMinutes:F1} min");
             }
 
-            trainWatch.Stop();
+            totalWatch.Stop();
 
-            Console.WriteLine("Training finished");
+            Console.WriteLine($"\nTraining finished after {totalWatch.Elapsed.TotalMinutes:F1} min.");
         }
     }
 }

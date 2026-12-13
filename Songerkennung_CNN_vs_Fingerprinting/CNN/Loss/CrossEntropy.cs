@@ -1,5 +1,6 @@
 ﻿namespace Songerkennung_CNN_vs_Fingerprinting.CNN.Loss
 {
+    // Kreuzentropie zur Berechnung des Loss
     public static class CrossEntropy
     {
         public static float Calculate(Tensor logits, int label)

@@ -1,4 +1,6 @@
-﻿namespace Songerkennung_CNN_vs_Fingerprinting.CNN.Layers
+﻿using Songerkennung_CNN_vs_Fingerprinting.CNN.Training;
+
+namespace Songerkennung_CNN_vs_Fingerprinting.CNN.Layers
 {
     public class Conv2D : ILayer
     {
@@ -8,6 +10,8 @@
         private readonly float[,,,] _weightGradients; // [OutputChannel, InputChannel, KernelRow, KernelColumn]
         private readonly float[] _biases;
         private readonly float[] _biasGradients;
+
+        private readonly Adam _adam;
 
         private Tensor? _lastInput;
 
@@ -22,6 +26,8 @@
             _biases = new float[outputChannels];
             _weightGradients = new float[outputChannels, inputChannels, kernelHeight, kernelWidth];
             _biasGradients = new float[outputChannels];
+
+            _adam = new Adam((_weights, _weightGradients), (_biases, _biasGradients));
 
             InitializeWeightsRandomly();
         }
@@ -44,18 +50,30 @@
             // Für jeden Ausgabekanal die Faltung aller Eingabekanäle berechnen
             for (int iOutputChannel = 0; iOutputChannel < _outputChannels; iOutputChannel++)
             {
+                int oChannelOffset = iOutputChannel * outputHeight * outputWidth;
+
                 for (int r = 0; r < outputHeight; r++) // Zeile des Ausgabekanals (r = row)
                 {
+                    int oRowOffset = oChannelOffset + r * outputWidth;
+
                     for (int c = 0; c < outputWidth; c++) // Spalte des Ausgabekanals (c = column)
                     {
                         float sum = _biases[iOutputChannel]; // Als Anfangswert die konstante: Bias nehmen
 
                         for (int iInputChannel = 0; iInputChannel < _inputChannels; iInputChannel++)
-                            for (int kr = 0; kr < _kernelHeight; kr++) // Zeile des Kernels (kr = kernel row)
-                                for (int kc = 0; kc < _kernelWidth; kc++) // Spalte des Kernels (kr = kernel column)
-                                    sum += input[iInputChannel, r * _kernelStride + kr, c * _kernelStride + kc] * _weights[iOutputChannel, iInputChannel, kr, kc];
+                        {
+                            int iChannelOffset = iInputChannel * inputHeight * inputWidth;
 
-                        output[iOutputChannel, r, c] = sum;
+                            for (int kr = 0; kr < _kernelHeight; kr++) // Zeile des Kernels (kr = kernel row)
+                            {
+                                int iRowOffset = iChannelOffset + (r * _kernelStride + kr) * inputWidth;
+
+                                for (int kc = 0; kc < _kernelWidth; kc++) // Spalte des Kernels (kr = kernel column)
+                                    sum += input.Data[iRowOffset + (c * _kernelStride + kc)] * _weights[iOutputChannel, iInputChannel, kr, kc];
+                            }
+                        }
+
+                        output.Data[oRowOffset + c] = sum;
                     }
                 }
             }
@@ -78,25 +96,41 @@
 
             for (int iOutputChannel = 0; iOutputChannel < _outputChannels; iOutputChannel++)
             {
+                int oChannelOffset = iOutputChannel * outputHeight * outputWidth; // Wieviele Werte übersprungen werden um zum aktuellen Kanal zu kommen
+
                 for (int r = 0; r < outputHeight; r++) // Zeile des Ausgabekanals (r = row)
                 {
+                    int oRowOffset = oChannelOffset + r * outputWidth; // Wieviele Werte übersprungen werden um zur aktuellen Zeile zu kommen 
+
                     for (int c = 0; c < outputWidth; c++) // Spalte des Ausgabekanals (c = column)
                     {
-                        float delta = outputGradient[iOutputChannel, r, c]; // Delta ist das Stück der Ableitungskette was bereits berechnet wurde im Netz
-                        _biasGradients[iOutputChannel] += delta;
+                        float delta = outputGradient.Data[oRowOffset + c]; // Delta ist das Stück der Ableitungskette was bereits im Netz berechnet wurde
+                        _biasGradients[iOutputChannel] += delta; // Die Ableitung von L nach b ist delta
 
-                        if (delta == 0)
+                        if (delta == 0) // Falls delta 0 ist, springe zum Schleifenkopf
                             continue;
 
                         for (int iInputChannel = 0; iInputChannel < _inputChannels; iInputChannel++)
+                        {
+                            // Anfang des Kernel-Fensters im Eingabekanal
+                            int inputBase = iInputChannel * inputHeight * inputWidth + r * _kernelStride * inputWidth + c * _kernelStride;
+
                             for (int kr = 0; kr < _kernelHeight; kr++) // Zeile des Kernels (kr = kernel row)
+                            {
+                                int iRowOffset = inputBase + kr * inputWidth;
+
                                 for (int kc = 0; kc < _kernelWidth; kc++) // Spalte des Kernels (kr = kernel column)
                                 {
-                                    // Die Ableitung von L nach W ergibt sich aus dem Produkt aller bereits berechneten Ableitungen (delta) multipliziert mit dem zugehörigen Input-Wert
-                                    _weightGradients[iOutputChannel, iInputChannel, kr, kc] += delta * _lastInput[iInputChannel, r * _kernelStride + kr, c * _kernelStride + kc];
+                                    int inputIndex = iRowOffset + kc;
 
-                                    inputGradient[iInputChannel, r * _kernelStride + kr, c * _kernelStride + kc] += delta * _weights[iOutputChannel, iInputChannel, kr, kc];
+                                    // Die Ableitung von L nach W ergibt sich aus dem Produkt aller bereits berechneten Ableitungen (delta) multipliziert mit dem zugehörigen Input-Wert
+                                    _weightGradients[iOutputChannel, iInputChannel, kr, kc] += delta * input.Data[inputIndex];
+
+                                    // Ergänze delta für den nächsten (rückwärtsgehend) Layer
+                                    inputGradient.Data[inputIndex] += delta * _weights[iOutputChannel, iInputChannel, kr, kc];
                                 }
+                            }
+                        }
                     }
                 }
             }
@@ -112,14 +146,7 @@
 
         public void UpdateWeights(float learningRate, int batchSize)
         {
-            for (int o = 0; o < _weights.GetLength(0); o++)
-                for (int i = 0; i < _weights.GetLength(1); i++)
-                    for (int kr = 0; kr < _weights.GetLength(2); kr++)
-                        for (int kc = 0; kc < _weights.GetLength(3); kc++)
-                            _weights[o, i, kr, kc] -= learningRate / batchSize * _weightGradients[o, i, kr, kc];
-
-            for (int o = 0; o < _biases.Length; o++)
-                _biases[o] -= learningRate / batchSize * _biasGradients[o];
+            _adam.Step(learningRate, batchSize);
         }
 
         private void InitializeWeightsRandomly()
@@ -128,7 +155,7 @@
                 for (int i = 0; i < _weights.GetLength(1); i++)
                     for (int kr = 0; kr < _weights.GetLength(2); kr++)
                         for (int kc = 0; kc < _weights.GetLength(3); kc++)
-                            _weights[o, i, kr, kc] = (float)(MathEx.RandomNormal() * Math.Sqrt(2.0 / (_inputChannels * _kernelHeight * _kernelWidth)));
+                            _weights[o, i, kr, kc] = (float)(MathEx.RandomNormal() * Math.Sqrt(2.0 / (_inputChannels * _kernelHeight * _kernelWidth))); // He-Initialisierung wegen ReLU
         }
     }
 }
